@@ -16,6 +16,8 @@ etc/default/locale
 etc/default/keyboard
 etc/gdm3/custom.conf
 etc/NetworkManager/system-connections
+# The networks saved in the desktop (NetworkManager stores them with netplan).
+etc/netplan/90-NM-*
 etc/ssh/ssh_host_*
 var/lib/NetworkManager
 var/lib/bluetooth
