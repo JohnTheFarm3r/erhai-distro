@@ -168,7 +168,11 @@ Requirements on the build machine: an aarch64 cross compiler, `mmdebstrap`,
 `lvm2`, `git`, QEMU 10 or newer registered as the arm64 binfmt handler (with
 the F flag), `dpkg-dev`, AOSP `mkbootimg` and `avbtool`, `img2simg`,
 `mtools`, `erofs-utils`, `m4`, `alsa-utils`, `e2fsprogs`, `curl` and a
-static arm64 busybox.
+static arm64 busybox. The kernel also needs a Rust toolchain on the `PATH`:
+`rustc` with the `rust-src` component (for example through rustup), the
+`bindgen` command line tool (`cargo install bindgen-cli`) and libclang.
+`scripts/kernel.sh` stops if Rust support did not make it into the kernel
+configuration.
 
 1. While the tablet still runs Android, with root access, find its slot
    with `adb shell getprop ro.boot.slot_suffix` (`_a` or `_b`) and copy

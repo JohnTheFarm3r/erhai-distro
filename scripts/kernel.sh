@@ -16,6 +16,12 @@ if [ ! -f "$KERNEL_OUT/.config" ]; then
 	make -s ARCH=arm64 O="$KERNEL_OUT" olddefconfig
 fi
 make -s ARCH=arm64 O="$KERNEL_OUT" LOCALVERSION= -j"$(nproc)" Image modules qcom/sm8750-erhai.dtb
+# Binder needs Rust support, which the build drops silently without the Rust
+# toolchain (make rustavailable says what is missing).
+if ! grep -q '^CONFIG_ANDROID_BINDER_IPC_RUST=y' "$KERNEL_OUT/.config"; then
+	echo "kernel.sh: no Rust support in $KERNEL_OUT/.config; install the Rust toolchain" >&2
+	exit 1
+fi
 rm -rf "$MODROOT"
 make -s ARCH=arm64 O="$KERNEL_OUT" LOCALVERSION= INSTALL_MOD_PATH="$MODROOT" INSTALL_MOD_STRIP=1 modules_install
 rm -f "$MODROOT"/lib/modules/*/build
