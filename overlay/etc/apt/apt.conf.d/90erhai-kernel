@@ -1,0 +1,3 @@
+// After APT has installed or removed packages: a line when the newest kernel
+// waits for its boot images to be flashed (erhai-kernel).
+DPkg::Post-Invoke { "if [ -x /usr/sbin/erhai-kernel ]; then /usr/sbin/erhai-kernel remind; fi"; };

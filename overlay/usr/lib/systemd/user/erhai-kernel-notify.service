@@ -1,0 +1,7 @@
+[Unit]
+Description=Tell when an installed kernel waits for its flash
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/erhai-kernel notify

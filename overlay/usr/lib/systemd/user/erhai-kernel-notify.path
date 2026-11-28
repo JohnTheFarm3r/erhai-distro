@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for an installed kernel that waits for its flash
+
+[Path]
+PathChanged=/run/erhai-kernel/status
+Unit=erhai-kernel-notify.service
+
+[Install]
+WantedBy=graphical-session.target

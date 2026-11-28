@@ -1,0 +1,10 @@
+[Unit]
+Description=Compare the flashed boot images with the installed kernels
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/erhai-kernel check
+
+[Install]
+WantedBy=multi-user.target

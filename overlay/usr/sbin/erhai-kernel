@@ -1,0 +1,136 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# erhai-kernel [status|check|notify|remind]
+# A kernel comes as the package linux-image-REL: its modules, which APT
+# installs on the system, and the boot images built for it, which only
+# fastboot can write. The system starts the kernel in the boot partitions, so
+# a newly installed kernel runs once its boot images are flashed. The older
+# kernels stay installed with their modules until they are removed.
+#   status  the running, the flashed and the newest installed kernel, and how
+#           to flash it when it is not flashed yet (the default)
+#   check   compares the boot partitions of the current slot with the boot
+#           images of every installed kernel; as root, at boot and when a
+#           kernel is installed or removed. Writes /run/erhai-kernel/status
+#   notify  a notification in the desktop session while the newest kernel
+#           waits for its flash, once per kernel
+#   remind  the same as a line in the terminal, after APT has run
+set -eu
+S=/run/erhai-kernel/status
+SOURCES=/etc/apt/sources.list.d/erhai.sources
+
+# The installed kernels, "REL VERSION" per line.
+installed() {
+	dpkg-query -W -f '${db:Status-Abbrev} ${Package} ${Version}\n' 'linux-image-[0-9]*' 2>/dev/null |
+	while read -r st p v; do
+		[ "$st" = ii ] && [ -f "/usr/lib/$p/boot.sha256" ] && echo "${p#linux-image-} $v"
+	done
+	return 0
+}
+
+check() {
+	[ "$(id -u)" = 0 ] || { echo "erhai-kernel check: needs root" >&2; exit 1; }
+	slot=$(qbootctl -c 2>/dev/null | sed -n 's/.*Current slot: _\([ab]\).*/\1/p')
+	latest= lv= flashed= list=
+	while read -r rel v; do
+		list="$list $rel"
+		if [ -z "$lv" ] || dpkg --compare-versions "$v" gt "$lv"; then latest=$rel lv=$v; fi
+	done <<EOF
+$(installed)
+EOF
+	if [ -n "$slot" ]; then
+		sums=$(for p in boot vendor_boot init_boot; do
+			echo "$(sha256sum < "/dev/disk/by-partlabel/${p}_$slot" | cut -c1-64)  $p.img"
+		done | sort)
+		for rel in $list; do
+			[ "$(sort "/usr/lib/linux-image-$rel/boot.sha256")" = "$sums" ] && flashed=$rel
+		done
+	fi
+	if [ -z "$slot" ]; then state=unknown
+	elif [ -z "$latest" ]; then state=none
+	elif [ "$flashed" = "$latest" ]; then state=ok
+	else state=flash
+	fi
+	mkdir -p "${S%/*}"
+	printf 'state=%s\nslot=%s\nrunning=%s\nflashed=%s\nlatest=%s\ninstalled=%s\n' \
+		"$state" "$slot" "$(uname -r)" "$flashed" "$latest" "${list# }" > "$S.new"
+	mv "$S.new" "$S"
+	[ "$state" = flash ] && sessions
+	return 0
+}
+
+# Desktop sessions that are running hear of a kernel waiting for its flash
+# now; the others at their next login (erhai-kernel-notify.path).
+sessions() {
+	loginctl list-users --no-legend 2>/dev/null | while read -r uid user _; do
+		[ "$uid" -ge 1000 ] 2>/dev/null || continue
+		m="$user@"
+		[ "$(systemctl --user -M "$m" show -p LoadState --value erhai-kernel-notify.service 2>/dev/null)" = loaded ] ||
+			systemctl --user -M "$m" daemon-reload 2>/dev/null || :
+		systemctl --user -M "$m" --no-block start erhai-kernel-notify.path erhai-kernel-notify.service 2>/dev/null || :
+	done
+}
+
+load() {
+	[ -f $S ] || { [ "$(id -u)" = 0 ] && check; } || :
+	[ -f $S ] || { echo "erhai-kernel: no state yet, run: sudo erhai-kernel check" >&2; exit 1; }
+	state= slot= running= flashed= latest= installed=
+	while IFS='=' read -r k v; do
+		case $k in state|slot|running|flashed|latest|installed) eval "$k=\$v" ;; esac
+	done < $S
+}
+
+status() {
+	load
+	echo "Running kernel:  $running"
+	echo "Flashed kernel:  ${flashed:-none of the installed kernels}"
+	echo "Newest kernel:   ${latest:-none installed as a package}"
+	case $state in
+	ok) echo; echo "The newest kernel is flashed. Nothing to do." ;;
+	none) echo; echo "No kernel package is installed; the system has the kernel it was installed with." ;;
+	unknown) echo; echo "The boot slot could not be read, so the flashed kernel is not known." ;;
+	flash)
+		url=$(sed -n 's/^URIs: *//p' $SOURCES 2>/dev/null | head -n 1)
+		cat <<EOF
+
+The kernel $latest is installed but not flashed. The tablet keeps starting
+the flashed kernel until its boot images are written from a computer with
+fastboot:
+
+1. Download $url/boot/$latest/erhai-boot-$latest.zip
+   and unpack it. The images must have these SHA256 checksums:
+
+$(sed 's/^/   /' "/usr/lib/linux-image-$latest/boot.sha256")
+
+2. Start the tablet in fastboot: sudo systemctl reboot --reboot-argument=bootloader
+   (or turn it off and hold volume down and power), and connect it.
+3. On the computer, in the folder with the images:
+
+   fastboot flash boot        boot.img
+   fastboot flash init_boot   init_boot.img
+   fastboot flash vendor_boot vendor_boot.img
+   fastboot reboot
+EOF
+		;;
+	esac
+}
+
+case ${1:-status} in
+status) status ;;
+check) check ;;
+notify)
+	load
+	[ "$state" = flash ] || exit 0
+	m=${XDG_CACHE_HOME:-$HOME/.cache}/erhai-kernel-notified
+	[ "$(cat "$m" 2>/dev/null)" = "$latest" ] && exit 0
+	notify-send -a "Kernel update" -i software-update-available "Kernel update ready to flash" \
+		"The kernel $latest is installed and starts once its boot images are flashed from a computer. Run erhai-kernel in a terminal for the steps."
+	mkdir -p "${m%/*}"; echo "$latest" > "$m"
+	;;
+remind)
+	[ -f $S ] || exit 0
+	load
+	[ "$state" = flash ] && echo "erhai-kernel: the kernel $latest waits for its boot images to be flashed; run erhai-kernel for the steps."
+	exit 0
+	;;
+*) echo "usage: erhai-kernel [status|check|notify|remind]" >&2; exit 2 ;;
+esac

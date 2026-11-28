@@ -291,4 +291,22 @@ for p in snap var/snap var/lib/snapd var/lib/flatpak; do
 	mkdir -p /newroot/$p
 	mount --bind $a/$p /newroot/$p
 done
+
+# ---- the kernel's modules ----
+# The modules of a kernel are on the system (its package linux-image-REL);
+# the boot images only carry the kernel. Boot images flashed without their
+# package would start a system without its drivers: stop here and restart
+# into fastboot, where the boot images of an installed kernel can be flashed.
+k=$(uname -r)
+if [ ! -d /newroot/usr/lib/modules/$k/kernel ]; then
+	have=$(cd /newroot/usr/lib/modules 2>/dev/null && ls -d */kernel 2>/dev/null | sed 's|/kernel$||' | tr '\n' ',' | sed 's/,$//; s/,/, /g')
+	log "no modules for $k on the system, which has: ${have:-none}"
+	ui message "The kernel $k is not installed on this system, which has: ${have:-no kernel}. Flash the boot images of an installed kernel in fastboot; to use $k, start that kernel and install linux-image-$k first. The tablet restarts into fastboot."
+	( sleep 120; echo timeout > $U/out ) &
+	ui_reply
+	ui_end
+	sync
+	reboot-bootloader
+	reboot -f
+fi
 exit 0

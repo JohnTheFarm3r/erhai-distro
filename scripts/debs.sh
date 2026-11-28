@@ -13,8 +13,11 @@
 #   prepare  optional shell snippet run in the unpacked source tree
 #   after    optional, the packages/ names this one is built against; they
 #            are built first
+#   revision optional, N of the version suffix (default 1)
 # The version gets a +erhaiN suffix, so APT prefers it over the archive
-# package of the same upstream version.
+# package of the same upstream version. A package published in the APT
+# repository (scripts/repo.sh) keeps its contents for good: a recipe that
+# changes after a release needs a higher revision.
 # A package whose recipe (packages/<name>/, and the recipes it is built
 # against) is unchanged since its last build is not built again. The compiler
 # cache lives in $WORK/ccache-debs, outside the build root, so it outlives a
@@ -120,8 +123,9 @@ for n do
 	done
 	[ -f "$P/prepare" ] && sudo cp "$P/prepare" "$B$W/prepare" && sudo chroot "$B" sh -ec "cd $W/$src && . ../prepare"
 	v=$(sudo chroot "$B" sh -c "cd $W/$src && dpkg-parsechangelog -S Version")
+	rev=$(cat "$P/revision" 2>/dev/null || echo $REV)
 	sudo chroot "$B" sh -c "cd $W/$src && DEBEMAIL=erhai@localhost DEBFULLNAME=erhai \
-		dch -b -v '$v+erhai$REV' -D resolute 'Hardware support for the OnePlus Pad 3.'"
+		dch -b -v '$v+erhai$rev' -D resolute 'Hardware support for the OnePlus Pad 3.'"
 	# dch renames the tree of a native package to the new version.
 	src=$(cd "$B$W" && ls -d */ | head -1); src=${src%/}
 	# A rebuilt dependency keeps its version, so APT would keep the copy
