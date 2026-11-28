@@ -52,4 +52,7 @@ if [ $# -ge 4 ]; then
 	put etc/mke2fs.conf etc/mke2fs.conf
 	put usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf usr/share/fonts/erhai/Ubuntu.ttf
 fi
+# One fixed time for every file: the same inputs give the same image, which
+# the kernel package records by its checksum (scripts/system-debs.sh).
+find "$root" -exec touch -h -d @1767225600 {} +
 (cd "$root" && find . | LC_ALL=C sort | cpio -o -H newc --owner 0:0 --reproducible --quiet) | gzip -9n > "$out"
