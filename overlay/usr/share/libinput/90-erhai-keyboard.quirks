@@ -1,0 +1,6 @@
+# The keyboard cover is part of the tablet: marked internal, libinput pairs
+# it with its touchpad and turns the touchpad off while typing.
+[OnePlus Pad 3 keyboard cover]
+MatchUdevType=keyboard
+MatchName=OnePlus Pad 3 Keyboard
+AttrKeyboardIntegration=internal

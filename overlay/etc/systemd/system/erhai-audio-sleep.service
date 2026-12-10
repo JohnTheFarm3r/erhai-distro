@@ -1,0 +1,15 @@
+# Closes the sound devices before the system sleeps and opens them again
+# after resume (erhai-audio-sleep).
+[Unit]
+Description=Close the sound devices for sleep
+Before=sleep.target
+StopWhenUnneeded=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/erhai-audio-sleep suspend
+ExecStop=/usr/local/sbin/erhai-audio-sleep resume
+
+[Install]
+WantedBy=sleep.target

@@ -1,0 +1,66 @@
+#!/bin/sh
+# erhai-audio-sleep suspend|resume (erhai-audio-sleep.service)
+# An open sound device keeps the ADSP awake, and with it the deepest sleep
+# of the SoC and memory: playback, and for a few seconds after it the idle
+# PipeWire node and the speaker protection's current feedback. Before sleep
+# the sound card of every session goes to its "off" profile and the speaker
+# protection stops; after resume both come back and the protected speaker
+# sink is set up again.
+set -u
+D=/run/erhai-audio-sleep
+CARD=alsa_card.platform-sound
+sessions() {
+	for r in /run/user/[0-9]*; do
+		[ -S "$r/pipewire-0" ] || continue
+		uid=${r##*/}
+		user=$(getent passwd "$uid" | cut -d: -f1)
+		[ -n "$user" ] && echo "$uid $user"
+	done
+}
+as() { uid=$1 user=$2; shift 2; timeout 5 runuser -u "$user" -- env XDG_RUNTIME_DIR=/run/user/$uid DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$uid/bus "$@"; }
+# "ID INDEX": the card's node id and its active profile.
+card() {
+	as "$1" "$2" pw-dump 2>/dev/null | python3 -I -c '
+import json, sys
+for o in json.load(sys.stdin):
+    i = o.get("info") or {}
+    if (i.get("props") or {}).get("device.name") == sys.argv[1]:
+        p = (i.get("params") or {}).get("Profile") or [{}]
+        print(o["id"], p[0].get("index", 1))
+' "$CARD"
+}
+case ${1:-} in
+suspend)
+	mkdir -p "$D"
+	sessions | while read -r uid user; do
+		set -- $(card "$uid" "$user")
+		[ $# = 2 ] || continue
+		echo "$1 $2" > "$D/$uid"
+		as "$uid" "$user" wpctl set-profile "$1" 0
+	done
+	systemctl stop erhai-speakers.service
+	# Wait until every sound device is closed, at most 2 s.
+	for i in $(seq 20); do
+		ls -l /proc/[0-9]*/fd 2>/dev/null | grep -q ' /dev/snd/pcm' || break
+		sleep 0.1
+	done
+	;;
+resume)
+	systemctl start erhai-speakers.service
+	for f in "$D"/*; do
+		[ -f "$f" ] || continue
+		uid=${f##*/}
+		user=$(getent passwd "$uid" | cut -d: -f1)
+		read -r id index < "$f"
+		rm -f "$f"
+		[ -n "$user" ] || continue
+		as "$uid" "$user" wpctl set-profile "$id" "$index"
+		as "$uid" "$user" systemctl --user restart erhai-speaker-unity.service
+	done
+	;;
+*)
+	echo "usage: $0 suspend|resume" >&2
+	exit 2
+	;;
+esac
+exit 0

@@ -5,6 +5,8 @@ Description=Protected speaker output
 After=pipewire.service wireplumber.service
 Wants=wireplumber.service
 PartOf=pipewire.service wireplumber.service
+# Only desktop users have the speakers; a root login has no sound session.
+ConditionUser=!@system
 
 [Service]
 Type=oneshot
