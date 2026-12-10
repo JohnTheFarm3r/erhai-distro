@@ -5,9 +5,6 @@
 #   repo.sh DIR
 # DIR/pool/main/          the packages
 # DIR/dists/$APT_SUITE/   their index, signed with the key in $APT_KEY
-# DIR/boot/REL/           the boot images of each kernel in the pool, as
-#                         erhai-boot-REL.zip with their SHA256SUMS: what the
-#                         computer that flashes them downloads
 # DIR/erhai-repo.deb      the package that sets the repository up on a tablet
 # The pool keeps every package of the newest two releases (erhai-desktop and
 # the exact versions it depends on): a tablet on any older release upgrades
@@ -30,7 +27,9 @@ T=$(mktemp -d "$R/../.repo-new.XXXXXX")
 trap 'rm -rf "$T"' EXIT
 (cd "$R" && find . -path ./.git -prune -o -type f -print | cpio -pdl --quiet "$T")
 P=$T/pool/main
-mkdir -p "$P" "$T/boot" "$T/dists/$APT_SUITE/main/binary-arm64"
+mkdir -p "$P" "$T/dists/$APT_SUITE/main/binary-arm64"
+# Boot images are not served here: they go with the GitHub release.
+rm -rf "$T/boot"
 
 # What a package installs: names, types, modes, owners, link targets and
 # file contents of both of its archives, not the times or the compression.
@@ -61,15 +60,6 @@ while read -r f; do
 		cp "$src" "$P/$f"
 	fi
 done < "$S/release.list"
-for d in "$S"/boot/*/; do
-	rel=$(basename "$d")
-	if [ -d "$T/boot/$rel" ]; then
-		cmp -s "$d/SHA256SUMS" "$T/boot/$rel/SHA256SUMS" ||
-			die "the boot images of $rel are in the repository with other contents: raise KERNEL_BUILD"
-	else
-		mkdir -p "$T/boot/$rel"; cp "$d"/* "$T/boot/$rel/"
-	fi
-done
 
 # ---- keep the newest two releases ----
 field() { dpkg-deb -f "$1" "$2"; }
@@ -101,10 +91,6 @@ for r in $releases; do
 done
 grep -q '^erhai-desktop_' "$keep" || die "no erhai-desktop in the repository"
 (cd "$P" && ls) | while read -r f; do grep -qx "$f" "$keep" || rm "$P/$f"; done
-for d in "$T"/boot/*/; do
-	rel=$(basename "$d")
-	grep -q "^linux-image-${rel}_" "$keep" || rm -rf "$d"
-done
 rm -f "$keep"
 newest=$(echo "$releases" | tail -n 1)
 repo=$(dpkg-deb -f "$P/$newest" Depends | tr ',' '\n' | sed -n 's/^ *erhai-repo (= \([^)]*\)).*/\1/p')
@@ -134,14 +120,17 @@ gpgv --keyring "$T/erhai-archive-keyring.gpg" "$I/Release.gpg" "$I/Release" 2>/d
 dpkg-deb -c "$T/erhai-repo.deb" | grep -q 'usr/share/keyrings/erhai-archive-keyring.gpg' || die "erhai-repo.deb has no key"
 dpkg-deb --fsys-tarfile "$T/erhai-repo.deb" | tar -xOf - ./usr/share/keyrings/erhai-archive-keyring.gpg |
 	cmp -s - "$T/erhai-archive-keyring.gpg" || die "erhai-repo.deb carries another key than the one signing the index"
-for k in "$P"/linux-image-[0-9]*.deb; do
-	rel=$(field "$k" Package); rel=${rel#linux-image-}
-	[ -f "$T/boot/$rel/SHA256SUMS" ] || die "no boot images of $rel"
+# The kernel of this release and the boot images built for it, which the
+# GitHub release carries.
+for d in "$S"/boot/*/; do
+	rel=$(basename "$d")
+	k=$(ls "$P"/linux-image-${rel}_*.deb 2>/dev/null | head -n 1)
+	[ -n "$k" ] || die "no kernel package of $rel in the repository"
 	dpkg-deb --fsys-tarfile "$k" | tar -xOf - "./usr/lib/linux-image-$rel/boot.sha256" |
-		cmp -s - "$T/boot/$rel/SHA256SUMS" || die "the boot images of $rel are not the ones its package expects"
-	(cd "$T/boot/$rel" && unzip -p "erhai-boot-$rel.zip" SHA256SUMS | cmp -s - SHA256SUMS) ||
+		cmp -s - "$d/SHA256SUMS" || die "the boot images of $rel are not the ones its package expects"
+	(cd "$d" && unzip -p "erhai-boot-$rel.zip" SHA256SUMS | cmp -s - SHA256SUMS) ||
 		die "erhai-boot-$rel.zip does not hold the images of $rel"
-	t=$(mktemp -d); (cd "$t" && unzip -q "$T/boot/$rel/erhai-boot-$rel.zip" && sha256sum -c --quiet SHA256SUMS) ||
+	t=$(mktemp -d); (cd "$t" && unzip -q "$d/erhai-boot-$rel.zip" && sha256sum -c --quiet SHA256SUMS) ||
 		{ rm -rf "$t"; die "the images in erhai-boot-$rel.zip do not match their checksums"; }
 	rm -rf "$t"
 done

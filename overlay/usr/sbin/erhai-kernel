@@ -16,7 +16,8 @@
 #   remind  the same as a line in the terminal, after APT has run
 set -eu
 S=/run/erhai-kernel/status
-SOURCES=/etc/apt/sources.list.d/erhai.sources
+# Every release on GitHub carries the boot images of its kernel.
+RELEASES=https://github.com/JohnTheFarm3r/erhai-distro/releases/download
 
 # The installed kernels, "REL VERSION" per line.
 installed() {
@@ -89,14 +90,14 @@ status() {
 	none) echo; echo "No kernel package is installed; the system has the kernel it was installed with." ;;
 	unknown) echo; echo "The boot slot could not be read, so the flashed kernel is not known." ;;
 	flash)
-		url=$(sed -n 's/^URIs: *//p' $SOURCES 2>/dev/null | head -n 1)
+		ver=$(sed -n 's/^VERSION=//p' /usr/lib/erhai-release 2>/dev/null)
 		cat <<EOF
 
 The kernel $latest is installed but not flashed. The tablet keeps starting
 the flashed kernel until its boot images are written from a computer with
 fastboot:
 
-1. Download $url/boot/$latest/erhai-boot-$latest.zip
+1. Download $RELEASES/v$ver/erhai-boot-$latest.zip
    and unpack it. The images must have these SHA256 checksums:
 
 $(sed 's/^/   /' "/usr/lib/linux-image-$latest/boot.sha256")
