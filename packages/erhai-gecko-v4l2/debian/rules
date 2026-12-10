@@ -1,0 +1,8 @@
+#!/usr/bin/make -f
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+%:
+	dh $@ --sourcedirectory=src
+
+override_dh_auto_install:
+	dh_auto_install --sourcedirectory=src -- MULTIARCH=$(DEB_HOST_MULTIARCH)

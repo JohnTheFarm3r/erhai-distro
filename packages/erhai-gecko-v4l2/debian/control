@@ -1,0 +1,16 @@
+Source: erhai-gecko-v4l2
+Section: video
+Priority: optional
+Maintainer: erhai <erhai@localhost>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: erhai-gecko-v4l2
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: VP9 through the hardware video decoder in Firefox
+ Firefox decodes VP9 with the FFmpeg build it bundles, which has no V4L2
+ decoders. Preloaded into the desktop session, this library hides the
+ bundled VP9 decoder from Firefox, so VP9 goes to the system FFmpeg and
+ the hardware decoder of the OnePlus Pad 3.

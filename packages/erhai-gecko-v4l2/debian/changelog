@@ -1,0 +1,5 @@
+erhai-gecko-v4l2 (1.0) resolute; urgency=medium
+
+  * VP9 through the hardware video decoder in Firefox.
+
+ -- erhai <erhai@localhost>  Thu, 10 Dec 2026 16:30:00 +0100
