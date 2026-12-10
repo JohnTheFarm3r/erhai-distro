@@ -1,0 +1,24 @@
+Description: v4l2_m2m: keep the timestamps when no time base is set
+ The V4L2 wrappers convert timestamps between the time base of the codec
+ context and the microseconds of V4L2. A caller that sets neither
+ pkt_timebase nor time_base (Firefox) got every timestamp sent as 0 and
+ every frame back without a pts. Without a time base the timestamps now
+ pass through unchanged.
+---
+--- a/libavcodec/v4l2_buffers.c
++++ b/libavcodec/v4l2_buffers.c
+@@ -53,9 +53,12 @@
+ {
+     V4L2m2mContext *s = buf_to_m2mctx(avbuf);
+ 
+-    if (s->avctx->pkt_timebase.num)
++    if (s->avctx->pkt_timebase.num && s->avctx->pkt_timebase.den)
+         return s->avctx->pkt_timebase;
+-    return s->avctx->time_base;
++    if (s->avctx->time_base.num && s->avctx->time_base.den)
++        return s->avctx->time_base;
++    /* no time base set: the timestamps pass through unchanged */
++    return v4l2_timebase;
+ }
+ 
+ static inline void v4l2_set_pts(V4L2Buffer *out, int64_t pts)

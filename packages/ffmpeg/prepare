@@ -1,0 +1,4 @@
+# Two documentation tools without Multi-Arch: foreign run on the build machine.
+sed -i -E 's/^ (cleancss|tree),$/ \1:native,/' debian/control
+# clang only builds the CUDA kernels of NVIDIA graphics cards.
+sed -i '/^ clang \[/d' debian/control

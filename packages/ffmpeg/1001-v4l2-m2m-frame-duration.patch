@@ -1,0 +1,115 @@
+Description: v4l2_m2m: give decoded frames the duration of their packet
+ A capture buffer carries only the timestamp of the packet it was decoded
+ from, so every frame of the V4L2 decoders came out with duration 0, and
+ players that schedule frames by duration dropped most of them. The
+ duration of each packet sent is kept by its V4L2 timestamp and set on the
+ frame decoded from it, falling back to the last known duration.
+---
+--- a/libavcodec/v4l2_buffers.c
++++ b/libavcodec/v4l2_buffers.c
+@@ -71,6 +71,34 @@
+     out->buf.timestamp.tv_sec = v4l2_pts / USEC_PER_SEC;
+ }
+ 
++static inline int64_t v4l2_get_timestamp(const V4L2Buffer *avbuf)
++{
++    return avbuf->buf.timestamp.tv_sec * USEC_PER_SEC + avbuf->buf.timestamp.tv_usec;
++}
++
++static void v4l2_put_duration(V4L2Buffer *out, int64_t duration)
++{
++    V4L2m2mContext *s = buf_to_m2mctx(out);
++    V4L2m2mDuration *d = &s->durations[s->next_duration++ % V4L2_M2M_DURATIONS];
++
++    d->timestamp = v4l2_get_timestamp(out);
++    d->duration = duration;
++    if (duration > 0)
++        s->last_duration = duration;
++}
++
++static int64_t v4l2_get_duration(V4L2Buffer *avbuf)
++{
++    V4L2m2mContext *s = buf_to_m2mctx(avbuf);
++    int64_t timestamp = v4l2_get_timestamp(avbuf);
++    int i;
++
++    for (i = 0; i < V4L2_M2M_DURATIONS; i++)
++        if (s->durations[i].duration > 0 && s->durations[i].timestamp == timestamp)
++            return s->durations[i].duration;
++    return s->last_duration;
++}
++
+ static inline int64_t v4l2_get_pts(V4L2Buffer *avbuf)
+ {
+     int64_t v4l2_pts;
+@@ -451,6 +479,7 @@
+     frame->color_trc = v4l2_get_color_trc(avbuf);
+     frame->pts = v4l2_get_pts(avbuf);
+     frame->pkt_dts = AV_NOPTS_VALUE;
++    frame->duration = v4l2_get_duration(avbuf);
+     v4l2_get_interlacing(frame, avbuf);
+ 
+     /* these values are updated also during re-init in v4l2_process_driver_event */
+@@ -501,6 +530,7 @@
+         return ret;
+ 
+     v4l2_set_pts(out, pkt->pts);
++    v4l2_put_duration(out, pkt->duration);
+ 
+     if (pkt->flags & AV_PKT_FLAG_KEY)
+         out->flags = V4L2_BUF_FLAG_KEYFRAME;
+--- a/libavcodec/v4l2_m2m.h
++++ b/libavcodec/v4l2_m2m.h
+@@ -36,6 +36,15 @@
+         const __typeof__(((type *)0)->member ) *__mptr = (ptr); \
+         (type *)((char *)__mptr - offsetof(type,member) );})
+ 
++/* Packet durations by V4L2 timestamp: a capture buffer carries only the
++ * timestamp of the packet it was decoded from. */
++#define V4L2_M2M_DURATIONS 64
++
++typedef struct V4L2m2mDuration {
++    int64_t timestamp;
++    int64_t duration;
++} V4L2m2mDuration;
++
+ #define V4L_M2M_DEFAULT_OPTS \
+     { "num_output_buffers", "Number of buffers in the output context",\
+         OFFSET(num_output_buffers), AV_OPT_TYPE_INT, { .i64 = 16 }, 2, INT_MAX, FLAGS }
+@@ -58,6 +67,11 @@
+     int draining;
+     AVPacket buf_pkt;
+ 
++    /* durations of the packets sent, to give them back to the frames */
++    V4L2m2mDuration durations[V4L2_M2M_DURATIONS];
++    unsigned int next_duration;
++    int64_t last_duration;
++
+     /* Reference to a frame. Only used during encoding */
+     AVFrame *frame;
+ 
+--- a/libavcodec/v4l2_m2m_dec.c
++++ b/libavcodec/v4l2_m2m_dec.c
+@@ -223,6 +223,14 @@
+ #define OFFSET(x) offsetof(V4L2m2mPriv, x)
+ #define FLAGS AV_OPT_FLAG_VIDEO_PARAM | AV_OPT_FLAG_DECODING_PARAM
+ 
++static av_cold void v4l2_decode_flush(AVCodecContext *avctx)
++{
++    V4L2m2mContext *s = ((V4L2m2mPriv*)avctx->priv_data)->context;
++
++    memset(s->durations, 0, sizeof(s->durations));
++    s->next_duration = 0;
++}
++
+ static const AVOption options[] = {
+     V4L_M2M_DEFAULT_OPTS,
+     { "num_capture_buffers", "Number of buffers in the capture context",
+@@ -250,6 +258,7 @@
+         .init           = v4l2_decode_init, \
+         FF_CODEC_RECEIVE_FRAME_CB(v4l2_receive_frame), \
+         .close          = v4l2_decode_close, \
++        .flush          = v4l2_decode_flush, \
+         .bsfs           = bsf_name, \
+         .p.capabilities = AV_CODEC_CAP_HARDWARE | AV_CODEC_CAP_DELAY | AV_CODEC_CAP_AVOID_PROBING, \
+         .caps_internal  = FF_CODEC_CAP_NOT_INIT_THREADSAFE | \

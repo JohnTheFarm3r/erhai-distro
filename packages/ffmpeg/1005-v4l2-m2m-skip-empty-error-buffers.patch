@@ -1,0 +1,46 @@
+Description: v4l2_m2m: skip empty error buffers of the decoders
+ A V4L2 decoder returns a capture buffer marked V4L2_BUF_FLAG_ERROR with
+ no payload for a frame that is not shown, such as the hidden frames of
+ VP9. They became frames with timestamp 0 that players scheduled as
+ pictures. Such a buffer now goes back to the driver.
+---
+--- a/libavcodec/v4l2_context.c
++++ b/libavcodec/v4l2_context.c
+@@ -638,15 +638,30 @@
+      *  1. decoded frame available
+      *  2. an input buffer is ready to be dequeued
+      */
+-    avbuf = v4l2_dequeue_v4l2buf(ctx, timeout);
+-    if (!avbuf) {
+-        if (ctx->done)
+-            return AVERROR_EOF;
++    for (;;) {
++        int bytesused;
+ 
+-        return AVERROR(EAGAIN);
+-    }
++        avbuf = v4l2_dequeue_v4l2buf(ctx, timeout);
++        if (!avbuf) {
++            if (ctx->done)
++                return AVERROR_EOF;
++
++            return AVERROR(EAGAIN);
++        }
+ 
+-    return ff_v4l2_buffer_buf_to_avframe(frame, avbuf);
++        /* An error buffer with nothing in it holds no picture: a decoder
++         * returns one for a frame that is not shown (the hidden frames of
++         * VP9). It goes back to the driver instead of becoming a frame. */
++        bytesused = V4L2_TYPE_IS_MULTIPLANAR(avbuf->buf.type) ?
++                    avbuf->buf.m.planes[0].bytesused : avbuf->buf.bytesused;
++        if ((avbuf->buf.flags & V4L2_BUF_FLAG_ERROR) && !bytesused) {
++            if (ctx->streamon)
++                ff_v4l2_buffer_enqueue(avbuf);
++            continue;
++        }
++
++        return ff_v4l2_buffer_buf_to_avframe(frame, avbuf);
++    }
+ }
+ 
+ int ff_v4l2_context_dequeue_packet(V4L2Context* ctx, AVPacket* pkt)
