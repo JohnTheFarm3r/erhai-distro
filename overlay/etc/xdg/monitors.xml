@@ -1,0 +1,28 @@
+<!-- The built-in display at 120 Hz with variable refresh: a 60 fps video
+     gets a new frame on the refresh its frame arrives for, not on a fixed
+     120 Hz grid. Scale 2. A user's own ~/.config/monitors.xml wins. -->
+<monitors version="2">
+  <configuration>
+    <layoutmode>logical</layoutmode>
+    <logicalmonitor>
+      <x>0</x>
+      <y>0</y>
+      <scale>2</scale>
+      <primary>yes</primary>
+      <monitor>
+        <monitorspec>
+          <connector>DSI-1</connector>
+          <vendor>unknown</vendor>
+          <product>unknown</product>
+          <serial>unknown</serial>
+        </monitorspec>
+        <mode>
+          <width>3392</width>
+          <height>2400</height>
+          <rate>120.000</rate>
+          <ratemode>variable</ratemode>
+        </mode>
+      </monitor>
+    </logicalmonitor>
+  </configuration>
+</monitors>

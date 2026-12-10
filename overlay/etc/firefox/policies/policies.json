@@ -1,0 +1,14 @@
+{
+  "policies": {
+    "Preferences": {
+      "widget.wayland.vsync.enabled": {
+        "Value": false,
+        "Status": "default"
+      },
+      "layout.frame_rate": {
+        "Value": 120,
+        "Status": "default"
+      }
+    }
+  }
+}
