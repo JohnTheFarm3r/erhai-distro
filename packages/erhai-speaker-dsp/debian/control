@@ -1,0 +1,16 @@
+Source: erhai-speaker-dsp
+Section: sound
+Priority: optional
+Maintainer: erhai <erhai@localhost>
+Build-Depends: debhelper-compat (= 13),
+ ladspa-sdk
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: erhai-speaker-dsp
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: Speaker processing of the OnePlus Pad 3
+ The stock speaker processing of the OnePlus Pad 3, as a LADSPA plugin
+ for the PipeWire speaker sink: the music effect on the stereo signal,
+ then the per speaker tuning and protection of the six speakers.
