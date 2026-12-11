@@ -22,7 +22,7 @@ APT_SUITE=resolute
 # The kernel's build number: part of its release name (7.4.0-rc2-erhaiN) and
 # of its package linux-image-7.4.0-rc2-erhaiN. Every kernel that is published
 # gets a new one, also when only its boot images changed.
-KERNEL_BUILD=6
+KERNEL_BUILD=7
 export CROSS_COMPILE
 # Kernel command line of the installed system.
 CMDLINE="rdinit=/init cma=256M erhai.root=userdata erhai.timeout=0 erhai.maxtemp=0 panic=60 mem_sleep_default=s2idle fbcon=font:TER16x32 quiet loglevel=3 splash vt.global_cursor_default=0 systemd.show_status=auto rd.udev.log_level=3 systemd.gpt_auto=0"
