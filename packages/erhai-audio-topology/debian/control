@@ -1,0 +1,14 @@
+Source: erhai-audio-topology
+Section: kernel
+Priority: optional
+Maintainer: erhai <erhai@localhost>
+Build-Depends: debhelper-compat (= 13), m4, alsa-utils
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: erhai-audio-topology
+Architecture: all
+Depends: ${misc:Depends}
+Description: Audio DSP topology of the OnePlus Pad 3
+ The AudioReach graphs the audio DSP runs for the speakers, the microphones
+ and DisplayPort audio, loaded by the kernel's sound driver.

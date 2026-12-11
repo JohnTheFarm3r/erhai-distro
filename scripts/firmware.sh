@@ -5,15 +5,13 @@
 # ($FWROOT/usr/share/qcom, $FWROOT/var/lib/hexagonrpcd) from the tablet's own
 # partition images in $BACKUP (modem_$SLOT.img, bluetooth_$SLOT.img,
 # super.img, dsp_$SLOT.img),
-# plus the WCN7860 runtime firmware files and the audio
-# topology built from source. Nothing proprietary is stored in this repo.
+# plus the WCN7860 runtime firmware files. The audio topology comes from
+# packages/erhai-audio-topology. Nothing proprietary is stored in this repo.
 set -eu
 . "$(dirname "$0")/env.sh"
 SRC=$WORK/fw-src; FW=$FWROOT/lib/firmware
 WIFI_FW_COMMIT=2b7207cfcb80c53c09dc6e04165789ecaf2d3348
 WIFI_FW_SHA256=1c1db6a797f23a3d179904941e4a869679a514c6f43687e20954c5d96cad4f49
-AR_COMMIT=993a17dcb672357998a463a73f120064d6c74f4f
-AR_SHA256=58e0fa0ab9702c5237b4bea1f0486bcc8af7470fafd2d4ad8d508754fd269b17
 
 fetch() { # url sha256 out
 	[ -f "$3" ] || curl -fsSL -o "$3.part" "$1"
@@ -43,7 +41,6 @@ extract() { # image path out
 extract "$BACKUP/dsp_$SLOT.img" /adsp "$SRC/dsp_$SLOT"
 extract "$BACKUP/dsp_$SLOT.img" /cdsp "$SRC/dsp_cdsp_$SLOT"
 fetch "https://github.com/ROCKNIX/extra-firmware/archive/$WIFI_FW_COMMIT.tar.gz" $WIFI_FW_SHA256 "$SRC/wifi-fw.tar.gz"
-fetch "https://github.com/linux-msm/audioreach-topology/archive/$AR_COMMIT.tar.gz" $AR_SHA256 "$SRC/audioreach.tar.gz"
 
 M=$SRC/modem_$SLOT/image; B=$SRC/bluetooth_$SLOT/image; V=$SRC/vendor_$SLOT; O=$SRC/odm_$SLOT
 rm -rf "$FWROOT"
@@ -91,12 +88,4 @@ python3 -I "$ROOT/tools/ath12k-bd.py" make "$W/board-2.bin" "$W/bdwlan.elf" "$W/
 	'bus=pci,vendor=17cb,device=110e,subsystem-vendor=17cb,subsystem-device=110e,qmi-chip-id=2,qmi-board-id=255' \
 	'bus=pci,qmi-chip-id=0,qmi-board-id=255'
 
-# Audio topology.
-t=$(mktemp -d)
-tar -xzf "$SRC/audioreach.tar.gz" -C "$t" --strip-components=1
-cp "$ROOT"/audio/audioreach/*.m4 "$t/audioreach/"
-cp "$ROOT/audio/OnePlus-Pad-3.m4" "$t/"
-(cd "$t" && m4 -I . OnePlus-Pad-3.m4 > OnePlus-Pad-3.conf && alsatplg -c OnePlus-Pad-3.conf -o OnePlus-Pad-3-tplg.bin)
-cp "$t/OnePlus-Pad-3-tplg.bin" "$FW/qcom/sm8750/"
-rm -rf "$t"
 find "$FW" -type f | wc -l

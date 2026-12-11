@@ -1,0 +1,16 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: audioreach-topology
+Source: https://github.com/linux-msm/audioreach-topology
+
+Files: *
+Copyright: 2023 Linaro Ltd
+License: BSD-3-Clause
+
+Files: debian/*
+Copyright: 2023 Linaro Ltd
+           2026 JohnTheFarm3r
+License: BSD-3-Clause
+
+License: BSD-3-Clause
+ On Debian systems the full text is in
+ /usr/share/common-licenses/BSD.

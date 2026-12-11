@@ -1,0 +1,20 @@
+#!/usr/bin/make -f
+T = qcom/sm8750/OnePlus-Pad-3-tplg.bin
+
+%:
+	dh $@
+
+override_dh_auto_configure override_dh_auto_test:
+
+override_dh_auto_build:
+	rm -rf build && mkdir build && cp -r audioreach util build/
+	cp debian/topology/audioreach/*.m4 build/audioreach/
+	cp debian/topology/OnePlus-Pad-3.m4 build/
+	cd build && m4 -I . OnePlus-Pad-3.m4 > OnePlus-Pad-3.conf && \
+		alsatplg -c OnePlus-Pad-3.conf -o OnePlus-Pad-3-tplg.bin
+
+override_dh_auto_install:
+	install -D -m 644 build/OnePlus-Pad-3-tplg.bin debian/erhai-audio-topology/usr/lib/firmware/$(T)
+
+override_dh_auto_clean:
+	rm -rf build

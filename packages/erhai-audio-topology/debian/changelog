@@ -1,0 +1,6 @@
+erhai-audio-topology (0~git20261119.993a17d) resolute; urgency=medium
+
+  * Audio DSP topology of the OnePlus Pad 3, with one speaker channel per
+    amplifier.
+
+ -- erhai <erhai@localhost>  Fri, 11 Dec 2026 03:00:00 +0100
