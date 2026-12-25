@@ -1,0 +1,63 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Configure a zstd-compressed zram swap device sized to half of RAM so that
+# cold anonymous pages can be reclaimed instead of thrashing file cache into
+# systemd-oomd kills. Requires no extra packages (uses util-linux and the
+# zram kernel module).
+set -eu
+
+STATE_DEV=/run/erhai-zram.dev
+STATE_ZSWAP=/run/erhai-zram.zswap
+ZSWAP_PARAM=/sys/module/zswap/parameters/enabled
+
+start() {
+	# Leave existing zram swap (e.g., user config or zram-generator) alone.
+	if awk '$1 ~ /^\/dev\/zram/ { found = 1 } END { exit !found }' /proc/swaps; then
+		exit 0
+	fi
+
+	modprobe zram
+	size=$(awk '/^MemTotal:/ { print int($2 / 8) * 4096 }' /proc/meminfo)
+	[ -n "$size" ] && [ "$size" -gt 0 ]
+
+	dev=$(zramctl --find --size "$size" --algorithm zstd)
+	if ! mkswap -L erhai-zram "$dev" >/dev/null || ! swapon -p 100 "$dev"; then
+		zramctl --reset "$dev" 2>/dev/null || :
+		exit 1
+	fi
+	printf '%s\n' "$dev" > "$STATE_DEV"
+
+	# Disable zswap only when zram is the sole swap device to avoid
+	# double-compressing pages in RAM.
+	if [ -w "$ZSWAP_PARAM" ] && [ "$(cat "$ZSWAP_PARAM")" = "Y" ] &&
+		! awk 'NR > 1 && $1 !~ /^\/dev\/zram/ { found = 1 } END { exit !found }' /proc/swaps; then
+		echo 0 > "$ZSWAP_PARAM"
+		: > "$STATE_ZSWAP"
+	fi
+}
+
+stop() {
+	if [ -f "$STATE_DEV" ]; then
+		dev=$(cat "$STATE_DEV")
+		case "$dev" in
+		/dev/zram[0-9]*)
+			swapoff "$dev" 2>/dev/null || :
+			zramctl --reset "$dev" 2>/dev/null || :
+			;;
+		esac
+		rm -f "$STATE_DEV"
+	fi
+	if [ -f "$STATE_ZSWAP" ]; then
+		[ -w "$ZSWAP_PARAM" ] && echo 1 > "$ZSWAP_PARAM" || :
+		rm -f "$STATE_ZSWAP"
+	fi
+}
+
+case "${1:-}" in
+start) start ;;
+stop) stop ;;
+*)
+	echo "usage: $0 {start|stop}" >&2
+	exit 2
+	;;
+esac

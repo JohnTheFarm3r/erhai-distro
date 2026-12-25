@@ -1,0 +1,15 @@
+[Unit]
+Description=Compressed RAM swap (zram)
+ConditionVirtualization=!container
+ConditionPathExists=!/etc/systemd/zram-generator.conf
+After=local-fs.target
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/erhai-zram start
+ExecStop=/usr/local/sbin/erhai-zram stop
+
+[Install]
+WantedBy=multi-user.target
