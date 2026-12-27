@@ -1,0 +1,17 @@
+[Unit]
+Description=Compressed RAM swap (zram)
+ConditionVirtualization=!container
+ConditionPathExists=!/etc/systemd/zram-generator.conf
+After=local-fs.target
+# Started before any session, so that it stops after the last one: turning
+# the swap off needs the memory the programs of a session still hold.
+Before=systemd-user-sessions.service display-manager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/erhai-zram start
+ExecStop=/usr/local/sbin/erhai-zram stop
+
+[Install]
+WantedBy=multi-user.target
